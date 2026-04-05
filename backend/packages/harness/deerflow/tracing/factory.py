@@ -52,3 +52,47 @@ def build_tracing_callbacks() -> list[Any]:
                 raise RuntimeError(f"Langfuse tracing initialization failed: {exc}") from exc
 
     return callbacks
+
+
+def configure_runnable_tracing(
+    config: dict[str, Any],
+    metadata: dict[str, Any] | None = None,
+    *,
+    attach_callbacks: bool = True,
+) -> dict[str, Any]:
+    """Attach tracing metadata and, optionally, callbacks to runnable config."""
+    if attach_callbacks:
+        callbacks = build_tracing_callbacks()
+        if callbacks:
+            existing_callbacks = list(config.get("callbacks") or [])
+            config["callbacks"] = [*existing_callbacks, *callbacks]
+
+    if metadata:
+        existing_metadata = dict(config.get("metadata") or {})
+        config["metadata"] = {**existing_metadata, **metadata}
+
+    return config
+
+
+def bind_runnable_tracing(runnable: Any, metadata: dict[str, Any] | None = None) -> Any:
+    """Bind tracing callbacks to a runnable before stream/astream invocation.
+
+    Langfuse's LangChain handler does not reliably emit traces when callbacks
+    are only supplied via ``astream(..., config=...)``. Binding callbacks on the
+    runnable itself via ``with_config`` preserves top-level tracing for both
+    sync and async execution paths.
+    """
+    if getattr(runnable, "_deerflow_tracing_bound", False):
+        return runnable
+
+    callbacks = build_tracing_callbacks()
+    if not callbacks:
+        return runnable
+
+    config: dict[str, Any] = {"callbacks": callbacks}
+    if metadata:
+        config["metadata"] = metadata
+
+    bound_runnable = runnable.with_config(config)
+    setattr(bound_runnable, "_deerflow_tracing_bound", True)
+    return bound_runnable

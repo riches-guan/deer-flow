@@ -21,6 +21,7 @@ from typing import Any, Literal
 
 from deerflow.runtime.serialization import serialize
 from deerflow.runtime.stream_bridge import StreamBridge
+from deerflow.tracing import bind_runnable_tracing
 
 from .manager import RunManager, RunRecord
 from .schemas import RunStatus
@@ -111,6 +112,14 @@ async def run_agent(
             agent.interrupt_before_nodes = interrupt_before
         if interrupt_after:
             agent.interrupt_after_nodes = interrupt_after
+
+        agent = bind_runnable_tracing(
+            agent,
+            metadata={
+                "run_id": run_id,
+                "thread_id": thread_id,
+            },
+        )
 
         # 6. Build LangGraph stream_mode list
         #    "events" is NOT a valid astream mode — skip it
