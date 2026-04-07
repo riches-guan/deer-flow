@@ -18,7 +18,10 @@ import {
 } from "@/components/ai-elements/reasoning";
 import { Task, TaskTrigger } from "@/components/ai-elements/task";
 import { Badge } from "@/components/ui/badge";
-import { resolveArtifactURL } from "@/core/artifacts/utils";
+import {
+  isArtifactVirtualPath,
+  resolveArtifactURL,
+} from "@/core/artifacts/utils";
 import { useI18n } from "@/core/i18n/hooks";
 import {
   extractContentFromMessage,
@@ -98,7 +101,7 @@ function MessageImage({
     return <img className={imgClassName} src={src} alt={alt} {...props} />;
   }
 
-  const url = src.startsWith("/mnt/") ? resolveArtifactURL(src, threadId) : src;
+  const url = isArtifactVirtualPath(src) ? resolveArtifactURL(src, threadId) : src;
 
   return (
     <a href={url} target="_blank" rel="noopener noreferrer">
@@ -119,14 +122,6 @@ function MessageContent_({
   const rehypePlugins = useRehypeSplitWordsIntoSpans(isLoading);
   const isHuman = message.type === "human";
   const { thread_id } = useParams<{ thread_id: string }>();
-  const components = useMemo(
-    () => ({
-      img: (props: ImgHTMLAttributes<HTMLImageElement>) => (
-        <MessageImage {...props} threadId={thread_id} maxWidth="90%" />
-      ),
-    }),
-    [thread_id],
-  );
 
   const rawContent = extractContentFromMessage(message);
   const reasoningContent = extractReasoningContentFromMessage(message);
@@ -185,13 +180,17 @@ function MessageContent_({
 
   if (isHuman) {
     const messageResponse = contentToDisplay ? (
-      <AIElementMessageResponse
-        remarkPlugins={humanMessagePlugins.remarkPlugins}
-        rehypePlugins={humanMessagePlugins.rehypePlugins}
-        components={components}
-      >
-        {contentToDisplay}
-      </AIElementMessageResponse>
+        <AIElementMessageResponse
+          remarkPlugins={humanMessagePlugins.remarkPlugins}
+          rehypePlugins={humanMessagePlugins.rehypePlugins}
+          components={{
+            img: (props: ImgHTMLAttributes<HTMLImageElement>) => (
+              <MessageImage {...props} threadId={thread_id} maxWidth="90%" />
+            ),
+          }}
+        >
+          {contentToDisplay}
+        </AIElementMessageResponse>
     ) : null;
     return (
       <div className={cn("ml-auto flex flex-col gap-2", className)}>
@@ -213,7 +212,6 @@ function MessageContent_({
         isLoading={isLoading}
         rehypePlugins={[...rehypePlugins, [rehypeKatex, { output: "html" }]]}
         className="my-3"
-        components={components}
       />
     </AIElementMessageContent>
   );
