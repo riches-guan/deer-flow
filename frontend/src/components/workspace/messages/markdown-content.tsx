@@ -1,8 +1,8 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import { useMemo } from "react";
 import type { AnchorHTMLAttributes, ImgHTMLAttributes } from "react";
-import { useParams } from "next/navigation";
 
 import {
   MessageResponse,
