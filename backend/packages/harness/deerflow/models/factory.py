@@ -2,7 +2,12 @@ import logging
 
 from langchain.chat_models import BaseChatModel
 
-from deerflow.config import get_app_config
+try:
+    from langchain_openai import ChatOpenAI
+except ImportError:  # pragma: no cover - optional dependency guard
+    ChatOpenAI = None
+
+from deerflow.config import get_app_config, get_tracing_config, is_tracing_enabled
 from deerflow.reflection import resolve_class
 from deerflow.tracing import build_tracing_callbacks
 
@@ -92,6 +97,16 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
     if not model_config.supports_reasoning_effort:
         kwargs.pop("reasoning_effort", None)
         model_settings_from_config.pop("reasoning_effort", None)
+
+    # OpenAI-compatible streaming models only emit usage metadata when stream_usage is enabled.
+    # Keep user-specified values intact, but default to True for ChatOpenAI-based providers.
+    if (
+        ChatOpenAI is not None
+        and issubclass(model_class, ChatOpenAI)
+        and "stream_usage" not in model_settings_from_config
+        and "stream_usage" not in kwargs
+    ):
+        model_settings_from_config["stream_usage"] = True
 
     # For Codex Responses API models: map thinking mode to reasoning_effort
     from deerflow.models.openai_codex_provider import CodexChatModel
